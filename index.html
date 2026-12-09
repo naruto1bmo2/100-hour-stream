@@ -1,0 +1,209 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تحدي 100 ساعة</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101116;color:#fff;font-family:Arial,sans-serif;text-align:center}
+main{max-width:650px;margin:55px auto;padding:25px}
+h1{font-size:34px;margin-bottom:10px}
+.subtitle{color:#aaa}
+.timer{font-size:clamp(48px,12vw,85px);font-weight:bold;direction:ltr;margin:45px 0;color:#c6a6ff}
+.status{color:#aaa;margin:15px}
+.panel{background:#1c1d26;border:1px solid #343541;border-radius:18px;padding:22px;margin-top:25px}
+input{width:100%;padding:14px;margin:8px 0;border-radius:9px;border:1px solid #555;background:#111;color:white;font-size:16px}
+button{border:0;border-radius:10px;padding:13px 20px;margin:6px;background:#9871d8;color:white;font-size:16px;cursor:pointer}
+button.secondary{background:#444}
+button.danger{background:#a83c4c}
+.hidden{display:none}
+.error{color:#ff8585;white-space:pre-wrap}
+.success{color:#8ee0a5}
+</style>
+</head>
+<body>
+<main>
+<h1>تحدي 100 ساعة</h1>
+<p class="subtitle">كل ثانية تقرّبنا من نهاية التحدي</p>
+
+<div class="timer" id="timer">100:00:00</div>
+<div class="status" id="status">البث لم يبدأ بعد</div>
+
+<section id="admin" class="panel hidden">
+<h2>لوحة التحكم</h2>
+
+<div id="login">
+<p>تسجيل دخول صاحبة البث</p>
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة المرور">
+<button onclick="login()">تسجيل الدخول</button>
+</div>
+
+<div id="controls" class="hidden">
+<p class="success">تم تسجيل الدخول</p>
+<button onclick="startStream()">ابدأ البث</button>
+<button class="secondary" onclick="pauseStream()">إيقاف البث</button>
+
+<hr style="border-color:#444;margin:22px 0">
+
+<p>إضافة أو خصم الوقت بالساعات</p>
+<input id="hours" type="number" min="0" step="0.5" placeholder="عدد الساعات">
+<button onclick="adjustTime(1)">إضافة وقت</button>
+<button class="danger" onclick="adjustTime(-1)">خصم وقت</button>
+<button class="secondary" onclick="logout()">تسجيل الخروج</button>
+</div>
+
+<p id="message" class="error"></p>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://kahloecyflblokinzvhc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_wiH4pnqR0yI0VKt3UgKyjQ_3XDLnjKQ";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let state = null;
+
+const isAdmin = new URLSearchParams(location.search).get("admin") === "1";
+if (isAdmin) document.getElementById("admin").classList.remove("hidden");
+
+function remainingSeconds(){
+  if(!state) return 360000;
+  let seconds = Number(state.remaining_seconds);
+  if(state.is_running && state.started_at){
+    seconds -= Math.max(0,(Date.now()-new Date(state.started_at).getTime())/1000);
+  }
+  return Math.max(0,seconds);
+}
+
+function render(){
+  const total = Math.floor(remainingSeconds());
+  const h = Math.floor(total/3600);
+  const m = Math.floor((total%3600)/60);
+  const s = total%60;
+  document.getElementById("timer").textContent =
+    String(h).padStart(2,"0")+":"+
+    String(m).padStart(2,"0")+":"+
+    String(s).padStart(2,"0");
+
+  document.getElementById("status").textContent =
+    state && state.is_running ? "البث يعمل الآن" : "البث متوقف";
+}
+
+async function loadState(){
+  const {data,error} = await db
+    .from("stream_state")
+    .select("*")
+    .eq("id",true)
+    .single();
+
+  if(error){
+    document.getElementById("status").textContent = "تعذر تحميل العداد";
+    console.error(error);
+    return;
+  }
+  state = data;
+  render();
+}
+
+async function login(){
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  showMessage("");
+
+  const {error} = await db.auth.signInWithPassword({email,password});
+  if(error){showMessage("تعذر تسجيل الدخول: "+error.message);return;}
+
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("controls").classList.remove("hidden");
+}
+
+async function logout(){
+  await db.auth.signOut();
+  document.getElementById("controls").classList.add("hidden");
+  document.getElementById("login").classList.remove("hidden");
+}
+
+function showMessage(message){
+  document.getElementById("message").textContent = message;
+}
+
+async function saveChanges(changes){
+  showMessage("");
+  const {data,error} = await db
+    .from("stream_state")
+    .update({...changes,updated_at:new Date().toISOString()})
+    .eq("id",true)
+    .select()
+    .single();
+
+  if(error){showMessage("لم يتم حفظ التغيير: "+error.message);return false;}
+  state = data;
+  render();
+  return true;
+}
+
+async function startStream(){
+  if(!state) return;
+  if(state.is_running) return;
+  await saveChanges({
+    is_running:true,
+    started_at:new Date().toISOString()
+  });
+}
+
+async function pauseStream(){
+  if(!state || !state.is_running) return;
+  const seconds = Math.floor(remainingSeconds());
+  await saveChanges({
+    remaining_seconds:seconds,
+    is_running:false,
+    started_at:null
+  });
+}
+
+async function adjustTime(direction){
+  if(!state) return;
+  const hours = Number(document.getElementById("hours").value);
+  if(!Number.isFinite(hours) || hours<=0){
+    showMessage("اكتبي عدد ساعات صحيح أولًا");
+    return;
+  }
+
+  const seconds = Math.floor(remainingSeconds());
+  const change = Math.round(hours*3600)*direction;
+  const updated = Math.max(0,seconds+change);
+
+  const changes = {remaining_seconds:updated};
+  if(state.is_running){
+    changes.started_at = new Date().toISOString();
+  }else{
+    changes.started_at = null;
+  }
+
+  if(await saveChanges(changes)){
+    document.getElementById("hours").value="";
+    showMessage("تم تحديث الوقت");
+  }
+}
+
+db.channel("stream-live")
+  .on("postgres_changes",{
+    event:"UPDATE",
+    schema:"public",
+    table:"stream_state"
+  },payload=>{
+    state = payload.new;
+    render();
+  })
+  .subscribe();
+
+loadState();
+setInterval(render,500);
+</script>
+</body>
+</html>
