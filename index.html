@@ -2,139 +2,338 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>تحدي 100 ساعة</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-*{box-sizing:border-box}
-body{margin:0;background:#101116;color:#fff;font-family:Arial,sans-serif;padding:35px 18px}
-main{max-width:650px;margin:auto}
-header{text-align:center;margin:45px 0 65px}
-h1{font-size:32px;margin-bottom:18px}
-.subtitle{color:#aaa;font-size:17px}
-.timer{text-align:center;color:#c3a0ff;font-size:clamp(45px,12vw,76px);font-weight:bold;direction:ltr;margin:65px 0 30px}
-#liveStatus{text-align:center;color:#aaa;font-size:17px;margin-bottom:65px}
-h2{font-size:24px;margin:35px 0 20px}
-.task{background:#1c1d26;border:1px solid #343541;border-radius:16px;padding:20px;margin-bottom:14px}
-.task h3{font-size:19px;margin:0 0 12px}
-.task p{color:#aaa;line-height:1.8;margin:0 0 15px}
-.status{display:inline-block;padding:8px 13px;border-radius:20px;background:#343541;font-size:14px}
-.status.in_progress{background:#473719;color:#ffd27a}
-.status.completed{background:#173d30;color:#80e5b5}
-.status.not_started{background:#343541;color:#bbb}
-#tasks{margin-bottom:50px}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تحدي 100 ساعة</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #101116;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      padding: 30px 18px;
+    }
+
+    main {
+      max-width: 650px;
+      margin: auto;
+    }
+
+    header {
+      text-align: center;
+      margin: 55px 0 65px;
+    }
+
+    h1 {
+      font-size: 32px;
+      margin-bottom: 18px;
+    }
+
+    .subtitle {
+      color: #aaa;
+      font-size: 17px;
+      line-height: 1.8;
+    }
+
+    .timer {
+      text-align: center;
+      color: #c3a0ff;
+      font-size: clamp(42px, 12vw, 76px);
+      font-weight: bold;
+      direction: ltr;
+      margin: 65px 0 30px;
+    }
+
+    #liveStatus {
+      text-align: center;
+      color: #aaa;
+      font-size: 17px;
+      margin-bottom: 65px;
+    }
+
+    h2 {
+      font-size: 25px;
+      margin: 35px 0 22px;
+    }
+
+    .task {
+      background: #1c1d26;
+      border: 1px solid #343541;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 14px;
+    }
+
+    .task h3 {
+      font-size: 19px;
+      margin: 0 0 12px;
+    }
+
+    .task p {
+      color: #aaa;
+      line-height: 1.8;
+      margin: 0 0 15px;
+      white-space: pre-wrap;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 8px 13px;
+      border-radius: 20px;
+      background: #343541;
+      font-size: 14px;
+    }
+
+    .status.in_progress {
+      background: #473719;
+      color: #ffd27a;
+    }
+
+    .status.completed {
+      background: #173d30;
+      color: #80e5b5;
+    }
+
+    .status.not_started {
+      background: #343541;
+      color: #bbb;
+    }
+
+    #tasks {
+      margin-bottom: 50px;
+    }
+
+    .message {
+      text-align: center;
+      color: #aaa;
+      padding: 20px;
+      line-height: 1.8;
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 20px 16px;
+      }
+
+      header {
+        margin-top: 45px;
+      }
+
+      h1 {
+        font-size: 28px;
+      }
+    }
+  </style>
 </head>
+
 <body>
-<main>
-<header>
-<h1>تحدي 100 ساعة</h1>
-<div class="subtitle">كل ثانية تقرّبنا من نهاية التحدي</div>
-</header>
+  <main>
 
-<div class="timer" id="timer">100:00:00</div>
-<div id="liveStatus">جاري تحميل حالة البث...</div>
+    <header>
+      <h1>تحدي 100 ساعة</h1>
+      <div class="subtitle">
+        كل ثانية تقربنا من نهاية التحدي
+      </div>
+    </header>
 
-<h2>مهام التحدي</h2>
-<div id="tasks">جاري تحميل المهام...</div>
-</main>
+    <div class="timer" id="timer">100:00:00</div>
 
-<script>
-const URL="https://kahloecyflblokinzvhc.supabase.co";
-const KEY="sb_publishable_wiH4pnqR0yI0VKt3UgKyjQ_3XDLnjKQ";
-const db=window.supabase.createClient(URL,KEY);
+    <div id="liveStatus">
+      جاري تحميل حالة البث...
+    </div>
 
-let streamState=null;
-let tasks=[];
-let timerInterval=null;
+    <section>
+      <h2>مهام التحدي</h2>
 
-function getRemaining(){
- if(!streamState) return 360000;
- let seconds=Number(streamState.remaining_seconds||0);
- if(streamState.is_running && streamState.started_at){
-  seconds-=Math.max(0,(Date.now()-new Date(streamState.started_at).getTime())/1000);
- }
- return Math.max(0,seconds);
-}
+      <div id="tasks">
+        <div class="message">جاري تحميل المهام...</div>
+      </div>
+    </section>
 
-function renderTimer(){
- const total=Math.floor(getRemaining());
- const h=Math.floor(total/3600);
- const m=Math.floor((total%3600)/60);
- const s=total%60;
- document.getElementById("timer").textContent=
-  [h,m,s].map(x=>String(x).padStart(2,"0")).join(":");
-}
+  </main>
 
-function renderStatus(){
- document.getElementById("liveStatus").textContent=
-  streamState?.is_running ? "البث يعمل الآن" : "البث متوقف مؤقتًا";
-}
+  <script>
+    const SUPABASE_URL =
+      "https://kahloecyflblokinzvhc.supabase.co";
 
-function renderTasks(){
- const box=document.getElementById("tasks");
- if(!tasks.length){
-  box.textContent="لا توجد مهام حاليًا";
-  return;
- }
- const labels={
-  not_started:"لم تبدأ",
-  in_progress:"قيد التنفيذ",
-  completed:"تمت"
- };
- box.innerHTML=tasks.map(task=>`
-  <section class="task">
-   <h3>${escapeHTML(task.title)}</h3>
-   <p>${escapeHTML(task.description||"")}</p>
-   <span class="status ${task.status}">
-    ${labels[task.status]||"لم تبدأ"}
-   </span>
-  </section>
- `).join("");
-}
+    const SUPABASE_KEY =
+      "sb_publishable_wiH4pnqR0yI0VKt3UgKyjQ_3XDLnjKQ";
 
-function escapeHTML(value){
- return String(value).replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",
-  '"':"&quot;","'":"&#39;"
- }[c]));
-}
+    const db = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
 
-async function loadState(){
- const {data,error}=await db.from("stream_state").select("*").eq("id",true).single();
- if(error){console.error(error);return;}
- streamState=data;
- renderStatus();
- renderTimer();
-}
+    let streamState = null;
+    let tasks = [];
 
-async function loadTasks(){
- const {data,error}=await db.from("tasks")
-  .select("id,title,description,status,sort_order")
-  .order("sort_order");
- if(error){
-  document.getElementById("tasks").textContent="تعذر تحميل المهام";
-  console.error(error);
-  return;
- }
- tasks=data||[];
- renderTasks();
-}
+    const timerElement = document.getElementById("timer");
+    const liveStatusElement = document.getElementById("liveStatus");
+    const tasksElement = document.getElementById("tasks");
 
-async function start(){
- await loadState();
- await loadTasks();
+    function getRemainingSeconds() {
+      if (!streamState) return 360000;
 
- timerInterval=setInterval(renderTimer,1000);
+      let remaining = Number(streamState.remaining_seconds);
 
- db.channel("public-live-updates")
-  .on("postgres_changes",{event:"*",schema:"public",table:"stream_state"},loadState)
-  .on("postgres_changes",{event:"*",schema:"public",table:"tasks"},loadTasks)
-  .subscribe();
-}
+      if (streamState.is_running && streamState.started_at) {
+        const startedAt = new Date(streamState.started_at).getTime();
+        const elapsed = Math.floor((Date.now() - startedAt) / 1000);
 
-start();
-</script>
+        remaining -= Math.max(0, elapsed);
+      }
+
+      return Math.max(0, remaining);
+    }
+
+    function renderTimer() {
+      const total = getRemainingSeconds();
+
+      const hours = Math.floor(total / 3600);
+      const minutes = Math.floor((total % 3600) / 60);
+      const seconds = total % 60;
+
+      timerElement.textContent =
+        String(hours).padStart(2, "0") + ":" +
+        String(minutes).padStart(2, "0") + ":" +
+        String(seconds).padStart(2, "0");
+
+      if (total === 0) {
+        liveStatusElement.textContent = "انتهى التحدي";
+      } else if (!streamState) {
+        liveStatusElement.textContent = "جاري تحميل حالة البث...";
+      } else if (streamState.is_running) {
+        liveStatusElement.textContent = "البث يعمل الآن";
+      } else {
+        liveStatusElement.textContent = "البث متوقف مؤقتًا";
+      }
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, function(char) {
+        return {
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#039;"
+        }[char];
+      });
+    }
+
+    function renderTasks() {
+      if (!tasks.length) {
+        tasksElement.innerHTML =
+          '<div class="message">لا توجد مهام لعرضها حاليًا.</div>';
+        return;
+      }
+
+      const statusNames = {
+        not_started: "لم تبدأ",
+        in_progress: "قيد التنفيذ",
+        completed: "تمت"
+      };
+
+      tasksElement.innerHTML = tasks.map(function(task) {
+        const status = statusNames[task.status] || "غير محددة";
+
+        return `
+          <article class="task">
+            <h3>${escapeHTML(task.title)}</h3>
+            <p>${escapeHTML(task.description)}</p>
+            <span class="status ${escapeHTML(task.status)}">
+              ${status}
+            </span>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function loadState() {
+      const { data, error } = await db
+        .from("stream_state")
+        .select("remaining_seconds,is_running,started_at")
+        .eq("id", true)
+        .maybeSingle();
+
+      if (error) {
+        console.error("Stream state error:", error);
+        liveStatusElement.textContent = "تعذر تحميل حالة البث";
+        return;
+      }
+
+      if (!data) {
+        liveStatusElement.textContent = "لم يتم العثور على بيانات العداد";
+        return;
+      }
+
+      streamState = data;
+      renderTimer();
+    }
+
+    async function loadTasks() {
+      const { data, error } = await db
+        .from("tasks")
+        .select("id,title,description,status,sort_order")
+        .order("sort_order", { ascending: true });
+
+      if (error) {
+        console.error("Tasks error:", error);
+        tasksElement.innerHTML =
+          '<div class="message">تعذر تحميل المهام. تحقق من اتصال قاعدة البيانات.</div>';
+        return;
+      }
+
+      tasks = data || [];
+      renderTasks();
+    }
+
+    async function start() {
+      if (!window.supabase) {
+        liveStatusElement.textContent =
+          "تعذر تحميل مكتبة الاتصال. حدّث الصفحة.";
+        return;
+      }
+
+      await Promise.all([
+        loadState(),
+        loadTasks()
+      ]);
+
+      setInterval(renderTimer, 1000);
+
+      db.channel("public-live-updates")
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "stream_state"
+          },
+          loadState
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "tasks"
+          },
+          loadTasks
+        )
+        .subscribe(function(status) {
+          console.log("Realtime status:", status);
+        });
+    }
+
+    start();
+  </script>
 </body>
 </html>
-
