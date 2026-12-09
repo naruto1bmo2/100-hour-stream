@@ -3,171 +3,345 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>لوحة تحكم تحدي 100 ساعة</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>100 Hours | لوحة التحكم</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101116;color:white;font-family:Arial,sans-serif;text-align:center;padding:25px}
-main{max-width:600px;margin:35px auto}
-h1{font-size:28px}
-.panel{background:#1c1d26;border:1px solid #343541;border-radius:18px;padding:22px;margin-top:20px}
-.timer{font-size:clamp(42px,12vw,75px);font-weight:bold;direction:ltr;color:#c6a6ff;margin:30px 0}
-input{width:100%;padding:14px;margin:8px 0;border-radius:9px;border:1px solid #555;background:#111;color:white;font-size:16px}
-button{border:0;border-radius:10px;padding:13px 20px;margin:6px;background:#9871d8;color:white;font-size:16px;cursor:pointer}
-.secondary{background:#444}
-.danger{background:#a83c4c}
-.status{color:#aaa;margin:15px}
+body{margin:0;background:#100e16;color:#f5f1fa;font-family:Arial,sans-serif;padding:20px}
+.container{max-width:850px;margin:auto}
+h1{color:#c69aff;text-align:center;margin-bottom:5px}
+.sub{text-align:center;color:#aaa;margin-bottom:28px}
+.card{background:#1d1926;border:1px solid #382c49;border-radius:16px;padding:20px;margin-bottom:18px}
+h2{font-size:18px;margin-top:0;color:#d6b6ff}
+input,select,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #514064}
+input,select{background:#120f19;color:white;width:100%;margin:7px 0}
+button{cursor:pointer;background:#a66be0;color:white;border:0;font-weight:bold}
+button.secondary{background:#40354d}
+button.danger{background:#a33e61}
+button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.actions button{flex:1}
+.timer{text-align:center;font-size:clamp(42px,10vw,70px);font-weight:bold;color:#d3aaff;direction:ltr;margin:15px 0}
+.status{text-align:center;color:#bbb;margin-bottom:15px}
+.task{padding:15px 0;border-bottom:1px solid #3a3045}
+.task:last-child{border:0}
+.task p{color:#aaa;line-height:1.7;font-size:14px}
+.task select{max-width:220px}
 .hidden{display:none}
+.note{color:#aaa;font-size:13px;line-height:1.7}
+#message{margin:12px 0;color:#d6b6ff;line-height:1.6}
 </style>
 </head>
 <body>
-<main>
-<h1>لوحة تحكم تحدي 100 ساعة</h1>
-<p class="status">صفحة التحكم الخاصة بصاحب البث</p>
+<div class="container">
+<h1>100 HOURS</h1>
+<p class="sub">لوحة التحكم الخاصة بالبث</p>
 
-<section class="panel" id="loginBox">
+<div class="card" id="loginCard">
 <h2>تسجيل الدخول</h2>
 <input id="email" type="email" placeholder="البريد الإلكتروني">
 <input id="password" type="password" placeholder="كلمة المرور">
-<button onclick="login()">دخول</button>
-<p id="loginMessage" class="status"></p>
-</section>
+<button id="loginBtn" style="width:100%">دخول</button>
+<div id="loginMessage"></div>
+</div>
 
-<section class="panel hidden" id="controlBox">
-<p class="status" id="status">جاري الاتصال...</p>
+<div id="dashboard" class="hidden">
+<div class="card">
+<h2>العداد الرئيسي</h2>
 <div class="timer" id="timer">100:00:00</div>
+<div class="status" id="runStatus">متوقف</div>
+<div class="actions">
+<button id="startBtn">تشغيل العداد</button>
+<button class="danger" id="pauseBtn">إيقاف مؤقت</button>
+</div>
+</div>
 
-<button id="startButton" onclick="startTimer()">ابدأ البث</button>
-<button class="secondary" onclick="pauseTimer()">إيقاف البث</button>
+<div class="card">
+<h2>إضافة أو خصم ساعات</h2>
+<input id="hours" type="number" min="0.01" step="0.01" placeholder="عدد الساعات">
+<div class="actions">
+<button id="addBtn">إضافة ساعات +</button>
+<button class="danger" id="subtractBtn">خصم ساعات −</button>
+</div>
+<p class="note">يتم احتساب الوقت المنقضي أولًا قبل إجراء التعديل.</p>
+</div>
 
-<hr style="border-color:#444;margin:25px 0">
+<div class="card">
+<h2>إدارة المهام</h2>
+<div id="tasks">جاري تحميل المهام...</div>
+</div>
 
-<h3>تعديل الوقت</h3>
-<input id="hours" type="number" min="0" step="0.5" placeholder="عدد الساعات">
-<button onclick="changeTime(1)">إضافة ساعات</button>
-<button class="danger" onclick="changeTime(-1)">خصم ساعات</button>
-<button class="secondary" onclick="resetTimer()">إعادة الوقت إلى 100 ساعة</button>
-
-<hr style="border-color:#444;margin:25px 0">
-<button class="secondary" onclick="logout()">تسجيل الخروج</button>
-<p id="message" class="status"></p>
-</section>
-</main>
+<div class="card">
+<button class="secondary" id="logoutBtn" style="width:100%">تسجيل الخروج</button>
+<div id="message"></div>
+</div>
+</div>
+</div>
 
 <script>
 const SUPABASE_URL = "https://kahloecyflblokinzvhc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_wiH4pnqR0yI0VKt3UgKyjQ_3XDLnjKQ";
+const OWNER_ID = "68116f34-058e-4a22-b8c7-42d07efa488a";
+
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-let state = null;
-let refreshTimer = null;
+let streamState = null;
+let timerInterval = null;
+let channel = null;
 
-function showMessage(text){
- document.getElementById("message").textContent=text;
-}
+const $ = id => document.getElementById(id);
 
-function formatTime(seconds){
- seconds=Math.max(0,Math.floor(seconds));
- const h=Math.floor(seconds/3600);
- const m=Math.floor((seconds%3600)/60);
- const s=seconds%60;
- return [h,m,s].map(x=>String(x).padStart(2,"0")).join(":");
+function message(text){
+  $("message").textContent = text;
 }
 
 function currentSeconds(){
- if(!state) return 360000;
- if(!state.is_running) return Number(state.remaining_seconds);
- const elapsed=Math.floor((Date.now()-new Date(state.started_at).getTime())/1000);
- return Math.max(0,Number(state.remaining_seconds)-elapsed);
+  if(!streamState) return 0;
+  let remaining = Number(streamState.remaining_seconds);
+  if(streamState.is_running && streamState.started_at){
+    const elapsed = Math.floor((Date.now() - new Date(streamState.started_at).getTime()) / 1000);
+    remaining -= Math.max(0, elapsed);
+  }
+  return Math.max(0, remaining);
 }
 
-function render(){
- if(!state) return;
- const seconds=currentSeconds();
- document.getElementById("timer").textContent=formatTime(seconds);
- document.getElementById("status").textContent=state.is_running?"البث يعمل الآن":"البث متوقف";
- document.getElementById("startButton").textContent=state.is_running?"البث يعمل":"ابدأ البث";
- document.getElementById("startButton").disabled=state.is_running;
+function formatTime(seconds){
+  seconds = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return [h,m,s].map(n => String(n).padStart(2,"0")).join(":");
+}
+
+function renderTimer(){
+  if(!streamState) return;
+  $("timer").textContent = formatTime(currentSeconds());
+  $("runStatus").textContent = streamState.is_running ? "العداد يعمل الآن" : "العداد متوقف";
+  $("startBtn").disabled = streamState.is_running;
+  $("pauseBtn").disabled = !streamState.is_running;
 }
 
 async function loadState(){
- const {data,error}=await db.from("stream_state").select("*").eq("id",true).single();
- if(error){showMessage("تعذر تحميل العداد: "+error.message);return;}
- state=data;
- render();
+  const {data,error} = await db.from("stream_state")
+    .select("*").eq("id",true).single();
+
+  if(error) throw error;
+  streamState = data;
+  renderTimer();
+}
+
+async function loadTasks(){
+  const {data,error} = await db.from("tasks")
+    .select("*").order("sort_order");
+
+  if(error) throw error;
+
+  const container = $("tasks");
+  container.replaceChildren();
+
+  const labels = {
+    not_started:"لم تبدأ",
+    in_progress:"قيد التنفيذ",
+    completed:"تمت"
+  };
+
+  data.forEach(task => {
+    const item = document.createElement("div");
+    item.className = "task";
+
+    const title = document.createElement("strong");
+    title.textContent = task.title;
+
+    const description = document.createElement("p");
+    description.textContent = task.description || "";
+
+    const select = document.createElement("select");
+
+    ["not_started","in_progress","completed"].forEach(status => {
+      const option = document.createElement("option");
+      option.value = status;
+      option.textContent = labels[status];
+      option.selected = task.status === status;
+      select.appendChild(option);
+    });
+
+    select.addEventListener("change", async () => {
+      select.disabled = true;
+      const {error} = await db.from("tasks")
+        .update({status:select.value})
+        .eq("id",task.id);
+
+      if(error){
+        message("تعذر تحديث المهمة: " + error.message);
+        select.value = task.status;
+      }else{
+        task.status = select.value;
+        message("تم تحديث حالة المهمة");
+      }
+      select.disabled = false;
+    });
+
+    item.append(title,description,select);
+    container.appendChild(item);
+  });
 }
 
 async function saveState(values){
- const {data,error}=await db.from("stream_state")
- .update({...values,updated_at:new Date().toISOString()})
- .eq("id",true).select().single();
+  const {data,error} = await db.from("stream_state")
+    .update({...values,updated_at:new Date().toISOString()})
+    .eq("id",true)
+    .select()
+    .single();
 
- if(error){showMessage("تعذر حفظ التغيير: "+error.message);return false;}
- state=data;
- render();
- showMessage("تم حفظ التغيير");
- return true;
-}
-
-async function login(){
- const email=document.getElementById("email").value.trim();
- const password=document.getElementById("password").value;
- document.getElementById("loginMessage").textContent="جاري تسجيل الدخول...";
- const {error}=await db.auth.signInWithPassword({email,password});
- if(error){
-  document.getElementById("loginMessage").textContent="تعذر الدخول: "+error.message;
-  return;
- }
- await showControls();
-}
-
-async function showControls(){
- document.getElementById("loginBox").classList.add("hidden");
- document.getElementById("controlBox").classList.remove("hidden");
- await loadState();
- if(refreshTimer) clearInterval(refreshTimer);
- refreshTimer=setInterval(render,1000);
+  if(error) throw error;
+  streamState = data;
+  renderTimer();
 }
 
 async function startTimer(){
- if(!state || state.is_running) return;
- if(currentSeconds()<=0){showMessage("الوقت انتهى. أضيفي وقتًا أولًا.");return;}
- await saveState({remaining_seconds:currentSeconds(),is_running:true,started_at:new Date().toISOString()});
+  if(!streamState || streamState.is_running) return;
+  try{
+    await saveState({
+      remaining_seconds:currentSeconds(),
+      is_running:true,
+      started_at:new Date().toISOString()
+    });
+    message("تم تشغيل العداد");
+  }catch(e){message("خطأ: "+e.message);}
 }
 
 async function pauseTimer(){
- if(!state || !state.is_running) return;
- await saveState({remaining_seconds:currentSeconds(),is_running:false,started_at:null});
+  if(!streamState || !streamState.is_running) return;
+  try{
+    const remaining = currentSeconds();
+    await saveState({
+      remaining_seconds:remaining,
+      is_running:false,
+      started_at:null
+    });
+    message("تم إيقاف العداد مؤقتًا");
+  }catch(e){message("خطأ: "+e.message);}
 }
 
-async function changeTime(direction){
- const amount=Number(document.getElementById("hours").value);
- if(!amount || amount<=0){showMessage("أدخلي عدد الساعات أولًا");return;}
- const current=currentSeconds();
- const updated=Math.max(0,current+(amount*3600*direction));
- const values={remaining_seconds:updated};
- if(state.is_running) values.started_at=new Date().toISOString();
- await saveState(values);
- document.getElementById("hours").value="";
+async function adjustHours(direction){
+  const hours = Number($("hours").value);
+  if(!Number.isFinite(hours) || hours <= 0){
+    message("أدخلي عدد ساعات صحيح");
+    return;
+  }
+
+  const change = Math.round(hours * 3600) * direction;
+  const remaining = currentSeconds() + change;
+
+  if(remaining < 0){
+    message("لا يمكن خصم أكثر من الوقت المتبقي");
+    return;
+  }
+
+  try{
+    await saveState({
+      remaining_seconds:remaining,
+      is_running:streamState.is_running,
+      started_at:streamState.is_running ? new Date().toISOString() : null
+    });
+    $("hours").value = "";
+    message(direction > 0 ? "تمت إضافة الساعات" : "تم خصم الساعات");
+  }catch(e){message("خطأ: "+e.message);}
 }
 
-async function resetTimer(){
- if(!confirm("هل تريدين إعادة الوقت إلى 100 ساعة؟")) return;
- await saveState({remaining_seconds:360000,is_running:false,started_at:null});
+function subscribeRealtime(){
+  if(channel) db.removeChannel(channel);
+
+  channel = db.channel("admin-live-updates")
+    .on("postgres_changes",{
+      event:"UPDATE",schema:"public",table:"stream_state"
+    },payload=>{
+      streamState = payload.new;
+      renderTimer();
+    })
+    .on("postgres_changes",{
+      event:"*",schema:"public",table:"tasks"
+    },()=>loadTasks())
+    .subscribe();
 }
 
-async function logout(){
- await db.auth.signOut();
- if(refreshTimer) clearInterval(refreshTimer);
- document.getElementById("controlBox").classList.add("hidden");
- document.getElementById("loginBox").classList.remove("hidden");
- showMessage("");
+async function showDashboard(){
+  $("loginCard").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+
+  try{
+    await loadState();
+    await loadTasks();
+    subscribeRealtime();
+
+    clearInterval(timerInterval);
+    timerInterval = setInterval(renderTimer,1000);
+  }catch(e){
+    message("تعذر تحميل البيانات: "+e.message);
+  }
 }
 
-db.auth.getSession().then(({data})=>{
- if(data.session) showControls();
+async function checkSession(){
+  const {data,error} = await db.auth.getSession();
+  if(error) return;
+
+  const user = data.session?.user;
+  if(user && user.id === OWNER_ID){
+    await showDashboard();
+  }else{
+    if(user) await db.auth.signOut();
+    $("loginCard").classList.remove("hidden");
+    $("dashboard").classList.add("hidden");
+  }
+}
+
+$("loginBtn").addEventListener("click",async()=>{
+  $("loginMessage").textContent = "جاري تسجيل الدخول...";
+  const {data,error} = await db.auth.signInWithPassword({
+    email:$("email").value.trim(),
+    password:$("password").value
+  });
+
+  if(error){
+    $("loginMessage").textContent = "تعذر الدخول: "+error.message;
+    return;
+  }
+
+  if(data.user.id !== OWNER_ID){
+    await db.auth.signOut();
+    $("loginMessage").textContent = "هذا الحساب غير مصرح له بالتحكم.";
+    return;
+  }
+
+  $("loginMessage").textContent = "";
+  await showDashboard();
 });
+
+$("startBtn").addEventListener("click",startTimer);
+$("pauseBtn").addEventListener("click",pauseTimer);
+$("addBtn").addEventListener("click",()=>adjustHours(1));
+$("subtractBtn").addEventListener("click",()=>adjustHours(-1));
+
+$("logoutBtn").addEventListener("click",async()=>{
+  await db.auth.signOut();
+  clearInterval(timerInterval);
+  if(channel) await db.removeChannel(channel);
+  $("dashboard").classList.add("hidden");
+  $("loginCard").classList.remove("hidden");
+  message("");
+});
+
+db.auth.onAuthStateChange((event,session)=>{
+  if(event === "SIGNED_OUT"){
+    clearInterval(timerInterval);
+    $("dashboard").classList.add("hidden");
+    $("loginCard").classList.remove("hidden");
+  }
+});
+
+checkSession();
 </script>
 </body>
 </html>
+
