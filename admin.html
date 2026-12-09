@@ -1,0 +1,173 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة تحكم تحدي 100 ساعة</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101116;color:white;font-family:Arial,sans-serif;text-align:center;padding:25px}
+main{max-width:600px;margin:35px auto}
+h1{font-size:28px}
+.panel{background:#1c1d26;border:1px solid #343541;border-radius:18px;padding:22px;margin-top:20px}
+.timer{font-size:clamp(42px,12vw,75px);font-weight:bold;direction:ltr;color:#c6a6ff;margin:30px 0}
+input{width:100%;padding:14px;margin:8px 0;border-radius:9px;border:1px solid #555;background:#111;color:white;font-size:16px}
+button{border:0;border-radius:10px;padding:13px 20px;margin:6px;background:#9871d8;color:white;font-size:16px;cursor:pointer}
+.secondary{background:#444}
+.danger{background:#a83c4c}
+.status{color:#aaa;margin:15px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>لوحة تحكم تحدي 100 ساعة</h1>
+<p class="status">صفحة التحكم الخاصة بصاحب البث</p>
+
+<section class="panel" id="loginBox">
+<h2>تسجيل الدخول</h2>
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة المرور">
+<button onclick="login()">دخول</button>
+<p id="loginMessage" class="status"></p>
+</section>
+
+<section class="panel hidden" id="controlBox">
+<p class="status" id="status">جاري الاتصال...</p>
+<div class="timer" id="timer">100:00:00</div>
+
+<button id="startButton" onclick="startTimer()">ابدأ البث</button>
+<button class="secondary" onclick="pauseTimer()">إيقاف البث</button>
+
+<hr style="border-color:#444;margin:25px 0">
+
+<h3>تعديل الوقت</h3>
+<input id="hours" type="number" min="0" step="0.5" placeholder="عدد الساعات">
+<button onclick="changeTime(1)">إضافة ساعات</button>
+<button class="danger" onclick="changeTime(-1)">خصم ساعات</button>
+<button class="secondary" onclick="resetTimer()">إعادة الوقت إلى 100 ساعة</button>
+
+<hr style="border-color:#444;margin:25px 0">
+<button class="secondary" onclick="logout()">تسجيل الخروج</button>
+<p id="message" class="status"></p>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://kahloecyflblokinzvhc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_wiH4pnqR0yI0VKt3UgKyjQ_3XDLnjKQ";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let state = null;
+let refreshTimer = null;
+
+function showMessage(text){
+ document.getElementById("message").textContent=text;
+}
+
+function formatTime(seconds){
+ seconds=Math.max(0,Math.floor(seconds));
+ const h=Math.floor(seconds/3600);
+ const m=Math.floor((seconds%3600)/60);
+ const s=seconds%60;
+ return [h,m,s].map(x=>String(x).padStart(2,"0")).join(":");
+}
+
+function currentSeconds(){
+ if(!state) return 360000;
+ if(!state.is_running) return Number(state.remaining_seconds);
+ const elapsed=Math.floor((Date.now()-new Date(state.started_at).getTime())/1000);
+ return Math.max(0,Number(state.remaining_seconds)-elapsed);
+}
+
+function render(){
+ if(!state) return;
+ const seconds=currentSeconds();
+ document.getElementById("timer").textContent=formatTime(seconds);
+ document.getElementById("status").textContent=state.is_running?"البث يعمل الآن":"البث متوقف";
+ document.getElementById("startButton").textContent=state.is_running?"البث يعمل":"ابدأ البث";
+ document.getElementById("startButton").disabled=state.is_running;
+}
+
+async function loadState(){
+ const {data,error}=await db.from("stream_state").select("*").eq("id",true).single();
+ if(error){showMessage("تعذر تحميل العداد: "+error.message);return;}
+ state=data;
+ render();
+}
+
+async function saveState(values){
+ const {data,error}=await db.from("stream_state")
+ .update({...values,updated_at:new Date().toISOString()})
+ .eq("id",true).select().single();
+
+ if(error){showMessage("تعذر حفظ التغيير: "+error.message);return false;}
+ state=data;
+ render();
+ showMessage("تم حفظ التغيير");
+ return true;
+}
+
+async function login(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ document.getElementById("loginMessage").textContent="جاري تسجيل الدخول...";
+ const {error}=await db.auth.signInWithPassword({email,password});
+ if(error){
+  document.getElementById("loginMessage").textContent="تعذر الدخول: "+error.message;
+  return;
+ }
+ await showControls();
+}
+
+async function showControls(){
+ document.getElementById("loginBox").classList.add("hidden");
+ document.getElementById("controlBox").classList.remove("hidden");
+ await loadState();
+ if(refreshTimer) clearInterval(refreshTimer);
+ refreshTimer=setInterval(render,1000);
+}
+
+async function startTimer(){
+ if(!state || state.is_running) return;
+ if(currentSeconds()<=0){showMessage("الوقت انتهى. أضيفي وقتًا أولًا.");return;}
+ await saveState({remaining_seconds:currentSeconds(),is_running:true,started_at:new Date().toISOString()});
+}
+
+async function pauseTimer(){
+ if(!state || !state.is_running) return;
+ await saveState({remaining_seconds:currentSeconds(),is_running:false,started_at:null});
+}
+
+async function changeTime(direction){
+ const amount=Number(document.getElementById("hours").value);
+ if(!amount || amount<=0){showMessage("أدخلي عدد الساعات أولًا");return;}
+ const current=currentSeconds();
+ const updated=Math.max(0,current+(amount*3600*direction));
+ const values={remaining_seconds:updated};
+ if(state.is_running) values.started_at=new Date().toISOString();
+ await saveState(values);
+ document.getElementById("hours").value="";
+}
+
+async function resetTimer(){
+ if(!confirm("هل تريدين إعادة الوقت إلى 100 ساعة؟")) return;
+ await saveState({remaining_seconds:360000,is_running:false,started_at:null});
+}
+
+async function logout(){
+ await db.auth.signOut();
+ if(refreshTimer) clearInterval(refreshTimer);
+ document.getElementById("controlBox").classList.add("hidden");
+ document.getElementById("loginBox").classList.remove("hidden");
+ showMessage("");
+}
+
+db.auth.getSession().then(({data})=>{
+ if(data.session) showControls();
+});
+</script>
+</body>
+</html>
