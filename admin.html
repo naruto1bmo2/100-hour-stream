@@ -54,6 +54,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <div class="actions">
 <button id="startBtn">تشغيل العداد</button>
 <button class="danger" id="pauseBtn">إيقاف مؤقت</button>
+<button class="secondary" id="resetBtn">إعادة ضبط إلى 100 ساعة</button>
 </div>
 </div>
 
@@ -224,6 +225,27 @@ async function pauseTimer(){
   }catch(e){message("خطأ: "+e.message);}
 }
 
+// إعادة ضبط العداد إلى 100 ساعة
+async function resetTimer(){
+  if(!confirm("هل أنت متأكد من إعادة العداد إلى 100 ساعة؟")) return;
+
+  $("resetBtn").disabled = true;
+
+  try{
+    await saveState({
+      remaining_seconds:360000,
+      is_running:false,
+      started_at:null
+    });
+
+    message("تمت إعادة العداد إلى 100 ساعة وإيقافه");
+  }catch(e){
+    message("تعذر إعادة ضبط العداد: "+e.message);
+  }finally{
+    $("resetBtn").disabled = false;
+  }
+}
+
 async function adjustHours(direction){
   const hours = Number($("hours").value);
   if(!Number.isFinite(hours) || hours <= 0){
@@ -320,6 +342,7 @@ $("loginBtn").addEventListener("click",async()=>{
 
 $("startBtn").addEventListener("click",startTimer);
 $("pauseBtn").addEventListener("click",pauseTimer);
+$("resetBtn").addEventListener("click",resetTimer);
 $("addBtn").addEventListener("click",()=>adjustHours(1));
 $("subtractBtn").addEventListener("click",()=>adjustHours(-1));
 
@@ -344,4 +367,3 @@ checkSession();
 </script>
 </body>
 </html>
-
